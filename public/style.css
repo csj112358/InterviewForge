@@ -123,9 +123,6 @@ input[type="checkbox"] { accent-color: var(--accent); width: 15px; height: 15px;
 .org-log .ok { color: var(--green); }
 .org-log .fail { color: var(--red); }
 .org-log .info { color: var(--muted); }
-.import-box { padding: 14px 0; border-bottom: 1px dashed var(--border); font-size: 14px; }
-#import-urls { width: 100%; margin-top: 10px; border: 1px solid var(--border); border-radius: 8px; padding: 10px; font-size: 13px; font-family: inherit; resize: vertical; }
-.import-actions { display: flex; align-items: center; gap: 14px; margin-top: 10px; }
 .dedupe-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 
 .modal { position: fixed; inset: 0; background: rgba(0,0,0,.35); display: flex; align-items: center; justify-content: center; z-index: 100; }

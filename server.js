@@ -249,57 +249,6 @@ async function gradeAnswer(q, answer) {
   return result;
 }
 
-/* ---------------- 牛客帖子导入 ---------------- */
-
-const UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36';
-
-function extractNowcoderData(html) {
-  const i = html.indexOf('window.__INITIAL_STATE__=');
-  if (i < 0) return null;
-  const start = html.indexOf('{', i);
-  let depth = 0, inStr = false, esc = false, end = -1;
-  for (let k = start; k < html.length; k++) {
-    const c = html[k];
-    if (inStr) { if (esc) esc = false; else if (c === '\\') esc = true; else if (c === '"') inStr = false; continue; }
-    if (c === '"') inStr = true; else if (c === '{') depth++; else if (c === '}') { depth--; if (depth === 0) { end = k + 1; break; } }
-  }
-  if (end < 0) return null;
-  let obj;
-  try { obj = JSON.parse(html.slice(start, end)); } catch { return null; }
-  const found = [];
-  (function walk(v, d) {
-    if (!v || typeof v !== 'object' || d > 8) return;
-    if (typeof v.title === 'string' && typeof v.content === 'string' && v.content.length > 30) found.push(v);
-    for (const k in v) walk(v[k], d + 1);
-  })(obj, 0);
-  if (!found.length) return null;
-  found.sort((a, b) => b.content.length - a.content.length);
-  return found[0];
-}
-function htmlToText(s) {
-  return s.replace(/<br\s*\/?>/gi, '\n').replace(/<\/p>/gi, '\n')
-    .replace(/<img[^>]*src="([^"]+)"[^>]*>/gi, '![]( $1 )')
-    .replace(/<[^>]+>/g, '')
-    .replace(/&nbsp;/g, ' ').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&amp;/g, '&')
-    .replace(/[ \t]+\n/g, '\n').trim();
-}
-async function importNowcoderUrl(url) {
-  const m = url.match(/nowcoder\.com\/(discuss|creation\/detail)\/([A-Za-z0-9_-]+)/);
-  if (!m) throw new Error('不是牛客帖子链接');
-  const clean = `https://www.nowcoder.com/${m[1]}/${m[2]}?sourceSSR=users`;
-  const res = await fetch(clean, { headers: { 'User-Agent': UA }, signal: AbortSignal.timeout(30000) });
-  if (!res.ok) throw new Error('HTTP ' + res.status);
-  const data = extractNowcoderData(await res.text());
-  if (!data) throw new Error('页面里没找到正文（帖子可能已删除或仅登录可见）');
-  const title = String(data.title || '无标题').replace(/\s+/g, ' ').trim().slice(0, 60);
-  const content = htmlToText(String(data.content));
-  if (content.length < 50) throw new Error('正文过短，可能被截断');
-  const file = path.join(INBOX_DIR, '牛客', safeName(title) + '-' + m[2] + '.md');
-  fs.mkdirSync(path.dirname(file), { recursive: true });
-  fs.writeFileSync(file, `> 来源：<https://www.nowcoder.com/${m[1]}/${m[2]}>\n\n# ${title}\n\n${content}\n`, 'utf8');
-  return { ok: true, url, file: path.relative(INBOX_DIR, file), title, chars: content.length };
-}
-
 /* ---------------- 题目去重合并 ---------------- */
 
 function normalizeTitle(s) {
@@ -626,20 +575,6 @@ const server = http.createServer(async (req, res) => {
       } catch (e) {
         return sendJson(res, e.status || 500, { file: body.file, ok: false, error: e.message });
       }
-    }
-    if (p === '/api/import/urls' && req.method === 'POST') {
-      const body = await readBody(req);
-      const text = String(body.text || '');
-      const urls = [...new Set((text.match(/https?:\/\/[^\s"'<>]+nowcoder\.com\/[^\s"'<>]+/g) || []))]
-        .filter(u => /\/(discuss|creation\/detail)\/[A-Za-z0-9_-]+/.test(u)).slice(0, 20);
-      if (!urls.length) return sendJson(res, 400, { error: '没有识别到牛客帖子链接' });
-      const results = [];
-      for (let i = 0; i < urls.length; i++) {
-        try { results.push(await importNowcoderUrl(urls[i])); }
-        catch (e) { results.push({ ok: false, url: urls[i], error: e.message }); }
-        if (i < urls.length - 1) await new Promise(r => setTimeout(r, 2500));
-      }
-      return sendJson(res, 200, { results });
     }
     if (p === '/api/dedupe/scan' && req.method === 'GET') {
       return sendJson(res, 200, { groups: dedupeCandidates() });

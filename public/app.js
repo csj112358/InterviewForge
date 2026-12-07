@@ -428,7 +428,6 @@ async function runOrganize(scope) {
   orgRunning = true; orgStop = false;
   $('#org-inbox-btn').disabled = true;
   $('#org-lib-btn').disabled = true;
-  $('#import-btn').disabled = true;
   $('#org-progress-wrap').classList.remove('hidden');
   let ok = 0, fail = 0, questions = 0;
   for (let i = 0; i < files.length; i++) {
@@ -447,7 +446,6 @@ async function runOrganize(scope) {
   orgRunning = false;
   $('#org-inbox-btn').disabled = false;
   $('#org-lib-btn').disabled = false;
-  $('#import-btn').disabled = false;
   $('#org-progress-wrap').classList.add('hidden');
   loadOrganizeList();
   loadLibrary();
@@ -455,50 +453,6 @@ async function runOrganize(scope) {
 $('#org-inbox-btn').onclick = () => runOrganize('inbox');
 $('#org-lib-btn').onclick = () => runOrganize('library');
 $('#org-stop').onclick = () => { orgStop = true; };
-
-/* ---------- 牛客导入 ---------- */
-$('#import-btn').onclick = async () => {
-  if (orgRunning) { alert('有任务正在执行，请稍候'); return; }
-  const text = $('#import-urls').value.trim();
-  if (!text) { alert('请先粘贴牛客帖子链接'); return; }
-  orgRunning = true;
-  $('#import-btn').disabled = true;
-  $('#org-inbox-btn').disabled = true;
-  $('#org-lib-btn').disabled = true;
-  try {
-    orgLog('开始导入牛客帖子……', 'info');
-    const r = await post('/api/import/urls', { text });
-    const okFiles = [];
-    for (const x of r.results) {
-      if (x.ok) { okFiles.push(x.file); orgLog(`✓ 导入「${x.title}」（${x.chars} 字）`, 'ok'); }
-      else orgLog(`✗ ${x.url}：${x.error}`, 'fail');
-    }
-    $('#import-urls').value = '';
-    loadOrganizeList();
-    if ($('#import-auto').checked && okFiles.length) {
-      $('#org-progress-wrap').classList.remove('hidden');
-      let q = 0;
-      for (let i = 0; i < okFiles.length; i++) {
-        $('#org-progress-text').textContent = `AI 整理中 ${i + 1}/${okFiles.length}：${okFiles[i]}`;
-        try {
-          const o = await post('/api/organize/one', { scope: 'inbox', file: okFiles[i] });
-          q += o.count;
-          orgLog(`✓ 整理 ${okFiles[i]} → ${o.count} 题（${o.category}）`, 'ok');
-        } catch (e) { orgLog(`✗ 整理 ${okFiles[i]}：${e.message}`, 'fail'); }
-      }
-      orgLog(`导入整理完成，新增 ${q} 题`, 'info');
-      $('#org-progress-wrap').classList.add('hidden');
-    }
-  } catch (e) {
-    orgLog('导入失败：' + e.message, 'fail');
-  }
-  orgRunning = false;
-  $('#import-btn').disabled = false;
-  $('#org-inbox-btn').disabled = false;
-  $('#org-lib-btn').disabled = false;
-  loadOrganizeList();
-  loadLibrary();
-};
 
 /* ---------- 相似题目去重合并 ---------- */
 let dedupeGroups = [];
@@ -549,7 +503,6 @@ $('#dedupe-run-btn').onclick = async () => {
   orgRunning = true; orgStop = false;
   $('#dedupe-run-btn').disabled = true;
   $('#dedupe-scan-btn').disabled = true;
-  $('#import-btn').disabled = true;
   $('#org-inbox-btn').disabled = true;
   $('#org-lib-btn').disabled = true;
   $('#org-progress-wrap').classList.remove('hidden');
@@ -570,7 +523,6 @@ $('#dedupe-run-btn').onclick = async () => {
   $('#dedupe-count').textContent = '';
   $('#org-progress-wrap').classList.add('hidden');
   $('#dedupe-scan-btn').disabled = false;
-  $('#import-btn').disabled = false;
   $('#org-inbox-btn').disabled = false;
   $('#org-lib-btn').disabled = false;
   loadLibrary();
