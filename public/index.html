@@ -1,0 +1,178 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>模拟面试平台</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header>
+  <div class="logo">🎯 模拟面试</div>
+  <nav>
+    <button class="nav-btn active" data-view="home">选题</button>
+    <button class="nav-btn" data-view="organize">AI 整理</button>
+    <button class="nav-btn" data-view="history">面试记录</button>
+    <button class="nav-btn" id="settings-btn">⚙ 设置</button>
+  </nav>
+</header>
+
+<main>
+  <!-- 选题页 -->
+  <section id="view-home" class="view active">
+    <div class="home-grid">
+      <div class="card library-card">
+        <div class="card-head">
+          <h2>题库</h2>
+          <div class="lib-actions">
+            <span id="lib-stats" class="muted"></span>
+            <button class="btn small" id="select-all">全选</button>
+            <button class="btn small" id="select-none">清空</button>
+            <button class="btn small" id="reload-lib">刷新</button>
+          </div>
+        </div>
+        <div id="library" class="library"></div>
+      </div>
+      <div class="card start-card">
+        <h2>开始一场面试</h2>
+        <div class="stat-row"><span>已选题目</span><b id="selected-count">0</b></div>
+        <label class="field">题目数量
+          <input type="number" id="q-count" min="1" max="100" value="10">
+        </label>
+        <label class="field">出题顺序
+          <select id="q-order">
+            <option value="random">随机抽题</option>
+            <option value="sequential">按列表顺序</option>
+          </select>
+        </label>
+        <button class="btn primary big" id="start-btn">开始面试</button>
+        <button class="btn big" id="retry-btn">错题重练（<span id="wrong-count">0</span>）</button>
+        <p class="muted tip">评分需要 DeepSeek API Key，<a href="#" id="tip-settings">去设置</a></p>
+        <div id="home-stats" class="home-stats"></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 面试页 -->
+  <section id="view-interview" class="view">
+    <div class="card interview-card">
+      <div class="progress-wrap">
+        <span id="iv-progress-text"></span>
+        <div class="progress-bar"><div id="iv-progress-fill"></div></div>
+        <button class="btn small ghost" id="quit-btn">退出</button>
+      </div>
+      <div id="iv-category" class="chip-row"></div>
+      <div id="iv-context" class="iv-context"></div>
+      <h2 id="iv-title"></h2>
+      <div id="iv-answer-area">
+        <textarea id="iv-answer" placeholder="输入你的回答……（Ctrl+Enter 提交）" rows="8"></textarea>
+        <div class="iv-actions">
+          <button class="btn primary" id="submit-btn">提交回答</button>
+          <button class="btn ghost" id="skip-btn">不会，看参考答案</button>
+        </div>
+      </div>
+      <div id="iv-loading" class="loading hidden">
+        <div class="spinner"></div><span>面试官正在点评……</span>
+      </div>
+      <div id="iv-error" class="error-box hidden"></div>
+      <div id="iv-result" class="hidden"></div>
+      <div class="iv-next hidden" id="iv-next-wrap">
+        <button class="btn primary" id="next-btn">下一题 →</button>
+        <button class="btn" id="retry-answer-btn">🔄 重新回答</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- 总结页 -->
+  <section id="view-summary" class="view">
+    <div class="card">
+      <h2>面试结束</h2>
+      <div class="summary-head">
+        <div class="avg-score" id="sum-avg"></div>
+        <div id="sum-comment" class="muted"></div>
+      </div>
+      <div id="sum-list" class="sum-list"></div>
+      <div class="iv-actions">
+        <button class="btn primary" id="sum-home">返回首页</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- AI 整理页 -->
+  <section id="view-organize" class="view">
+    <div class="card">
+      <h2>AI 二次整理</h2>
+      <p class="muted tip">把原始面经 md 丢进 <b>C_Interview/待整理</b> 文件夹（格式乱、只有题目没答案都可以）。AI 会理解内容，重写成规范的「完整问句 + 完整答案」存入题库，原文件归档到 待整理/已整理。分类子文件夹名会作为题库分类参考。</p>
+      <div class="import-box">
+        <div><b>🔗 从牛客导入面经</b>：把帖子链接粘贴进来（每行一个，一次最多 20 条）<br><span class="muted">牛客搜索页禁止自动翻页抓取，所以用链接导入：在牛客正常浏览面经，复制链接批量粘贴即可。</span></div>
+        <textarea id="import-urls" rows="3" placeholder="https://www.nowcoder.com/discuss/754298760536002560&#10;https://www.nowcoder.com/discuss/..."></textarea>
+        <div class="import-actions">
+          <button class="btn primary" id="import-btn">导入到待整理</button>
+          <label class="check-label"><input type="checkbox" id="import-auto" checked> 导入后自动 AI 整理</label>
+        </div>
+      </div>
+      <div class="org-row">
+        <div>📥 待整理文件：<b id="inbox-count">0</b> 个</div>
+        <button class="btn primary" id="org-inbox-btn">开始整理</button>
+      </div>
+      <div class="org-row">
+        <div>📚 现有题库未整理：<b id="lib-org-count">0</b> 个文件<br><span class="muted">AI 重写问句、补全答案；原文件备份到 data/题库备份，可随时恢复</span></div>
+        <button class="btn" id="org-lib-btn">重新整理现有题库</button>
+      </div>
+      <div class="org-row">
+        <div>🧹 相似题目去重合并：扫描全库，把考同一知识点的重复题目合并成一题<br><span class="muted">修改前自动备份到 data/去重备份</span></div>
+        <div class="dedupe-actions">
+          <span id="dedupe-count" class="muted"></span>
+          <button class="btn" id="dedupe-scan-btn">扫描重复</button>
+          <button class="btn primary" id="dedupe-run-btn" disabled>开始合并</button>
+        </div>
+      </div>
+      <div class="org-progress hidden" id="org-progress-wrap">
+        <div class="spinner"></div>
+        <span id="org-progress-text"></span>
+        <button class="btn small ghost" id="org-stop">停止</button>
+      </div>
+      <div id="org-log" class="org-log"></div>
+    </div>
+  </section>
+
+  <!-- 历史页 -->
+  <section id="view-history" class="view">
+    <div class="card">
+      <div class="card-head">
+        <h2>面试记录</h2>
+        <label class="check-label"><input type="checkbox" id="hist-wrong-only"> 只看错题（&lt;60 分）</label>
+      </div>
+      <div id="history-list"></div>
+    </div>
+  </section>
+</main>
+
+<!-- 设置弹窗 -->
+<div id="settings-modal" class="modal hidden">
+  <div class="modal-box card">
+    <h2>设置</h2>
+    <label class="field">DeepSeek API Key
+      <input type="password" id="set-key" placeholder="sk-...（留空则不修改）" autocomplete="off">
+    </label>
+    <div class="muted" id="key-status"></div>
+    <label class="field">接口地址（OpenAI 兼容）
+      <input type="text" id="set-baseurl" value="https://api.deepseek.com">
+    </label>
+    <label class="field">模型
+      <input type="text" id="set-model" value="deepseek-flash">
+    </label>
+    <div class="iv-actions">
+      <button class="btn primary" id="set-save">保存</button>
+      <button class="btn" id="set-test">测试连接</button>
+      <button class="btn ghost" id="set-close">关闭</button>
+    </div>
+    <div id="set-msg" class="muted"></div>
+    <p class="muted tip">Key 只保存在本机 data/config.json 中，不会上传到任何第三方。把新的 md 笔记放进 C_Interview/题库 文件夹（可自建分类子文件夹，文件名即题目或按标题拆题），点题库「刷新」即可。</p>
+  </div>
+</div>
+
+<script src="vendor/marked.min.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
